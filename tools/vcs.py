@@ -23,6 +23,7 @@ class Mem:
         if not a&0x80:
             r=a&0x0F
             if r==0x0C: return s.inpt4
+            if r==0x00: return getattr(s,'cxm0p',0)
             return 0x00
         if a&0x200:
             r=a&0x2FF

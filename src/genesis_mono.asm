@@ -2068,8 +2068,8 @@ LB66B
     BNE   LB67F    ; $B673
     LDA   #$00    ; $B675
     STA   $86    ; $B677
-    LDA   $99    ; $B679
-    AND   #$01    ; $B67B
+    JSR   SpiderGate    ; mono: difficulty switch
+    NOP
     BEQ   LB668    ; $B67D
 LB67F
     LDA   $9E,X    ; $B67F
@@ -2257,8 +2257,9 @@ LB7C5
 LB7C8
     DEY    ; $B7C8
     BPL   LB7AF    ; $B7C9
-    JSR   LB988    ; $B7CB
-    AND   #$07    ; $B7CE
+    JSR   LaunchRoll    ; mono: difficulty switch
+    NOP
+    NOP
     BEQ   LB7C5    ; $B7D0
     LDA   $80    ; $B7D2
     CMP   #$06    ; $B7D4
@@ -2534,11 +2535,47 @@ LB990
     .byte $6B,$56,$B5,$6A,$00,$52,$49,$24,$94,$92,$49,$24,$00,$40,$80,$80    ; $BB3B
     .byte $80,$80,$80,$80,$00,$40,$20,$10,$08,$04,$02,$00,$00,$6D,$6D,$6B    ; $BB4B
     .byte $6B,$6B,$5B,$5A,$00,$F4,$06,$FF,$7F,$2B,$54,$F7,$6F,$0A,$2C,$7F    ; $BB5B
-    .byte $DF,$2B,$F0,$BD,$DF,$CF,$C3,$DF,$6D,$C5,$FC,$FF,$5E,$05,$0A,$D9    ; $BB6B
-    .byte $5D,$60,$40,$AF,$DD,$FD,$8F,$FD,$E9,$0C,$5C,$EE,$EF,$30,$56,$FE    ; $BB7B
-    .byte $ED,$26,$E6,$AD,$FF,$A9,$EC,$F8,$EF,$48,$96,$EA,$4F,$7D,$ED,$FF    ; $BB8B
-    .byte $F4,$18,$14,$E5,$FC,$F9,$EF,$FF,$FF,$3A,$FF,$6F,$FD,$9C,$CF,$FF    ; $BB9B
-    .byte $FF,$A9,$DE,$FF,$FF,$1F,$24,$FB,$FF,$4E,$D5,$FD,$BF,$7F,$B5,$BF    ; $BBAB
+; ---- mono: difficulty on the colour/B&W switch (Color = Normal, B&W = Expert) ----
+SpiderGate:              ; Z=1 -> an attacking spider holds still on this pass
+    LDA   SWCHB
+    AND   #$08
+    BEQ   SG_Expert
+    LDA   $99
+    AND   #$01            ; Normal (prototype): steps on 1 frame in 2
+    RTS
+SG_Expert
+    LDA   $99
+    AND   #$03            ; Expert: steps on 3 frames in 4 (1.5x)
+    RTS
+LaunchRoll:              ; Z=1 -> an idle spider at the centre launches
+    LDA   SWCHB
+    AND   #$08
+    BEQ   LR_Expert
+    LDA   #$07            ; Normal (prototype): 1 in 8
+    BNE   LR_Store
+LR_Expert
+    LDA   #$03            ; Expert: 1 in 4
+LR_Store
+    STA   $81             ; free temp here ($81 is reloaded before its next use)
+    LDA   $97             ; inline copy of the RNG at LB988 (no nested JSR: the stack is only $FE-$FF)
+    BNE   LR_R1
+    LDA   #$A5
+    STA   $97
+LR_R1
+    ASL
+    ASL
+    ASL
+    EOR   $97
+    ASL
+    ROL   $97
+    LDA   $97
+    AND   $81
+    RTS
+    IF . > $BBBB
+      ECHO "difficulty code overflows"
+      ERR
+    ENDIF
+    ds.b $BBBB - ., $FF
     .byte $FE,$89,$00,$BE,$EF,$AD,$AF,$F9,$DF,$38,$B4,$9E,$EF,$30,$47,$8A    ; $BBBB
     .byte $FD,$E3,$D4,$B9,$DF,$39,$DE,$7D,$EE,$0C,$91,$FA,$FF,$DC,$8B,$FF    ; $BBCB
     .byte $FF,$08,$11,$FC,$D7,$7F,$DF,$FF,$FF,$AA,$D5,$FF,$FF,$7D,$5D,$BF    ; $BBDB

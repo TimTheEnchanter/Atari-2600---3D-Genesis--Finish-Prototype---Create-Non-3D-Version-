@@ -120,5 +120,52 @@ i=idx(0xB870); j=idx(0xB878); assert 'LDA   INTIM' in lines[i] and 'STA   $B87E'
 lines[i:j+1]=['    JMP   LB040    ; mono: dev profiler (wrote INTIM into ROM at $B87E) removed','    .byte $EA,$EA,$EA,$EA,$EA,$EA,$EA,$EA']
 i=idx(0xB87B); assert 'JMP' in lines[i]
 
+# 10. colour/B&W switch = difficulty (Color = Normal, B&W = Expert)
+def carve(lo,hi,code):
+    ks=[k for k,l in enumerate(lines) if l.strip().startswith('.byte') and addr_of(l) is not None and lo<=addr_of(l)<hi]
+    assert ks and addr_of(lines[ks[0]])==lo, hex(lo)
+    lines[ks[0]:ks[-1]+1]=code+['    IF . > $%04X'%hi,'      ECHO "difficulty code overflows"','      ERR','    ENDIF','    ds.b $%04X - ., $FF'%hi]
+carve(0xBB6B,0xBBBB,[
+'; ---- mono: difficulty on the colour/B&W switch (Color = Normal, B&W = Expert) ----',
+'SpiderGate:              ; Z=1 -> an attacking spider holds still on this pass',
+'    LDA   SWCHB',
+'    AND   #$08',
+'    BEQ   SG_Expert',
+'    LDA   $99',
+'    AND   #$01            ; Normal (prototype): steps on 1 frame in 2',
+'    RTS',
+'SG_Expert',
+'    LDA   $99',
+'    AND   #$03            ; Expert: steps on 3 frames in 4 (1.5x)',
+'    RTS',
+'LaunchRoll:              ; Z=1 -> an idle spider at the centre launches',
+'    LDA   SWCHB',
+'    AND   #$08',
+'    BEQ   LR_Expert',
+'    LDA   #$07            ; Normal (prototype): 1 in 8',
+'    BNE   LR_Store',
+'LR_Expert',
+'    LDA   #$03            ; Expert: 1 in 4',
+'LR_Store',
+'    STA   $81             ; free temp here ($81 is reloaded before its next use)',
+'    LDA   $97             ; inline copy of the RNG at LB988 (no nested JSR: the stack is only $FE-$FF)',
+'    BNE   LR_R1',
+'    LDA   #$A5',
+'    STA   $97',
+'LR_R1',
+'    ASL',
+'    ASL',
+'    ASL',
+'    EOR   $97',
+'    ASL',
+'    ROL   $97',
+'    LDA   $97',
+'    AND   $81',
+'    RTS'])
+i=idx(0xB679); j=idx(0xB67B); assert 'LDA   $99' in lines[i] and 'AND   #$01' in lines[j]
+lines[i:j+1]=['    JSR   SpiderGate    ; mono: difficulty switch','    NOP']
+i=idx(0xB7CB); j=idx(0xB7CE); assert 'JSR   LB988' in lines[i] and 'AND   #$07' in lines[j]
+lines[i:j+1]=['    JSR   LaunchRoll    ; mono: difficulty switch','    NOP','    NOP']
+
 open(OUT,'w').write('\n'.join(lines))
 print('wrote',OUT)
